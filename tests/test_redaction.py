@@ -14,8 +14,8 @@ from vericode.cli import main
 from vericode.scanner import MASK
 
 STRIPE_KEY = "sk_live_" + "abcdefghijklmnopqrstuvwxyz012345"
-AWS_SECRET = "Q7vRt2LmZx9BpKd4NfGh6WsEjUy3IcOlA5TnQrSvXz"  # 44 chars, synthetic
-ENTROPY_BLOB = "Zk8vQ2mNpLxR7tYbW4cD9hJ3sF6gH1kA0eU5rT8nV2qZ"
+AWS_SECRET = "Q7vRt2LmZx9BpKd4NfGh6WsEjUy3IcOlA5TnQrSvXz"  # 44 chars, synthetic  vericode: ignore
+ENTROPY_BLOB = "Zk8vQ2mNpLxR7tYbW4cD9hJ3sF6gH1kA0eU5rT8nV2qZ"  # vericode: ignore
 
 
 def _write(tmp_path, content):

@@ -67,3 +67,23 @@ def test_scan_path_single_file(tmp_path):
 
     # Exclude works for single file
     assert list(scanner.scan_path(file_path, exclude={"snippet.py"})) == []
+
+
+def test_inline_ignore_marker_skips_the_line():
+    from vericode.scanner import scan_text
+
+    key = "sk_live_" + "abcdefghijklmnopqrstuvwxyz012345"
+    assert scan_text(f'KEY = "{key}"\n')
+    assert scan_text(f'KEY = "{key}"  # vericode: ignore\n') == []
+
+
+def test_excluding_a_directory_skips_files_inside_it(tmp_path):
+    from vericode.scanner import scan_path
+
+    key = "sk_live_" + "abcdefghijklmnopqrstuvwxyz012345"
+    (tmp_path / "fixtures" / "deep").mkdir(parents=True)
+    (tmp_path / "fixtures" / "deep" / "keys.py").write_text(f'KEY = "{key}"\n')
+    (tmp_path / "app.py").write_text(f'KEY = "{key}"\n')
+    for spelling in ("fixtures", "fixtures/", "./fixtures"):
+        found = {f.file for f in scan_path(tmp_path, {spelling})}
+        assert found == {"app.py"}

@@ -158,9 +158,21 @@ def _is_text(path: Path) -> bool:
         return False
 
 
+IGNORE_MARKER = re.compile(r"vericode:\s*ignore", re.IGNORECASE)
+
+
+def _excluded(rel: Path, exclude: set[str]) -> bool:
+    """True if the path or any of its parent directories was excluded."""
+    exclude = {e.strip().lstrip("./").rstrip("/") for e in exclude}
+    parts = rel.parts
+    return any("/".join(parts[:i]) in exclude for i in range(1, len(parts) + 1))
+
+
 def scan_text(text: str, filename: str = "<text>") -> list[Finding]:
     findings: list[Finding] = []
     for idx, line in enumerate(text.splitlines(), 1):
+        if IGNORE_MARKER.search(line):
+            continue
         for name, pat, sev in SECRET_PATTERNS:
             m = pat.search(line)
             if m:
@@ -205,7 +217,7 @@ def scan_path(root: Path, exclude: set[str] | None = None) -> Iterator[Finding]:
         if SKIP_DIRS & set(path.parts) or any(p.endswith(".egg-info") for p in path.parts):
             continue
         rel = path.relative_to(root)
-        if str(rel) in exclude:
+        if _excluded(rel, exclude):
             continue
         if not _is_text(path):
             continue

@@ -85,3 +85,23 @@ def test_rust_test_skip_no_cargo(monkeypatch, tmp_path):
     (tmp_path / "Cargo.toml").write_text("[package]\n")
     monkeypatch.setattr(shutil, "which", lambda x: None)
     assert projects.run_tests(tmp_path).status == "skip"
+
+
+def test_project_virtualenv_tools_win_over_path(tmp_path, monkeypatch):
+    from vericode import projects
+
+    tool = tmp_path / ".venv" / "bin" / "pytest"
+    tool.parent.mkdir(parents=True)
+    tool.write_text("#!/bin/sh\n")
+    monkeypatch.setattr(projects.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert projects._python_tool(tmp_path, "pytest") == str(tool)
+    assert projects._python_tool(tmp_path, "mypy") == "/usr/bin/mypy"
+
+
+def test_pytest_failure_detail_is_the_summary_line():
+    from vericode.projects import _pytest_summary
+
+    out = "F.\n___ test_x ___\nassert 1 == 2\n=========== 1 failed, 1 passed in 0.02s ===========\n"
+    assert _pytest_summary(out, ok=False) == "1 failed, 1 passed in 0.02s"
+    # An extra -q in addopts suppresses the summary line entirely.
+    assert _pytest_summary("....  [100%]\n", ok=True) == "passed"
