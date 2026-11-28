@@ -27,7 +27,7 @@ This file merges the entries written by the two parallel sessions; every item ma
 
 ## [0.1.0] - 2026-11-10
 
-Initial public release at <https://github.com/LucasXlab/vericode> (`8dd6e36`).
+Initial public release at <https://github.com/LucasYanzy/vericode> (`8dd6e36`).
 
 ### Added
 

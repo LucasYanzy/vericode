@@ -9,10 +9,10 @@
 类型检查 · 跑测试 · 扫描硬编码密钥 · 检查依赖已知漏洞。
 一条命令，无需配置，代码不出本机（CVE 查询免密钥、匿名）。
 
-[![CI](https://github.com/LucasXlab/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasXlab/vericode/actions)
+[![CI](https://github.com/LucasYanzy/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasYanzy/vericode/actions)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
-[![从源码安装](https://img.shields.io/badge/install-from%20source-9cf)](https://github.com/LucasXlab/vericode#quick-start)
+[![从源码安装](https://img.shields.io/badge/install-from%20source-9cf)](https://github.com/LucasYanzy/vericode#quick-start)
 
 </div>
 
@@ -67,7 +67,7 @@ AI 编码 Agent 写出来的代码「看起来对」但常常不对。VeriCode �
 ## 快速开始
 
 ```bash
-git clone https://github.com/LucasXlab/vericode.git && cd vericode
+git clone https://github.com/LucasYanzy/vericode.git && cd vericode
 pip install -e .
 vericode .                 # 扫描当前项目
 ```
@@ -119,4 +119,4 @@ flowchart TD
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 Noah Forge
+[MIT](LICENSE) © 2026 LucasYanzy

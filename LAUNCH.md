@@ -72,7 +72,7 @@ account, no config. In a throwaway sample it caught a hardcoded Stripe key
 > zero-config, ~40 tests. Looking for contributors: the repo has 5 `good first issue`
 > items. Honest caveat: toolchain-missing checks report *skip*, not *pass*, and the
 > CVE lookup degrades to an empty result on network errors — that's the part I'd
-> most like help with. Repo: https://github.com/LucasXlab/vericode
+> most like help with. Repo: https://github.com/LucasYanzy/vericode
 
 ### r/trueopensource — 第二版草稿，**证据弱，须先核规则**
 
@@ -152,7 +152,7 @@ AI 代码准入流程是什么？发前核对掘金自荐/推广规则。
 ## ⛔ 当前真实状态与待确认动作
 
 **已由并行会话执行（本会话未授权、未执行，此处仅记录事实）：**
-1. ~~`gh repo create LucasXlab/vericode --public`~~ — 仓库已公开，创建于 2026-11-10T07:12:14Z
+1. ~~`gh repo create LucasYanzy/vericode --public`~~ — 仓库已公开，创建于 2026-11-10T07:12:14Z
 2. ~~提交作者邮箱用 noreply 并推送到远程~~ — 已核实为 `LucasYanzy@users.noreply.github.com`，本地与 `origin/main` 一致
 3. ~~设置 description / topics / labels~~ — description 已设、10 个 topics 已设、标签已建
 4. ~~开 6 个初始 Issue~~ — 已开，其中 5 个 `good first issue`

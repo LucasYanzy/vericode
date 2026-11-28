@@ -9,10 +9,10 @@
 Type-check · run tests · scan for hardcoded secrets · check dependencies for known CVEs.
 One command. Zero setup. Your code never leaves your machine (CVE lookup is keyless & anonymous).
 
-[![CI](https://github.com/LucasXlab/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasXlab/vericode/actions)
+[![CI](https://github.com/LucasYanzy/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasYanzy/vericode/actions)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
-[![Install from source](https://img.shields.io/badge/install-from%20source-9cf)](https://github.com/LucasXlab/vericode#quick-start)
+[![Install from source](https://img.shields.io/badge/install-from%20source-9cf)](https://github.com/LucasYanzy/vericode#quick-start)
 
 </div>
 
@@ -69,7 +69,7 @@ AI coding agents write code that *looks* right but often isn't. VeriCode is the
 ## Quick Start
 
 ```bash
-git clone https://github.com/LucasXlab/vericode.git && cd vericode
+git clone https://github.com/LucasYanzy/vericode.git && cd vericode
 pip install -e .
 vericode .                 # scan the current project
 ```
@@ -125,4 +125,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Small, atomic PRs welcome.
 
 ## License
 
-[MIT](LICENSE) © 2026 Noah Forge
+[MIT](LICENSE) © 2026 LucasYanzy

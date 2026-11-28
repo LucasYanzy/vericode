@@ -5,7 +5,7 @@ description = "Verify AI-generated code actually works: type-check, test, secret
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Noah Forge" }]
+authors = [{ name = "LucasYanzy" }]
 keywords = ["ai", "code-review", "static-analysis", "security", "cli", "llm", "verification"]
 dependencies = [
     "click>=8.1",
@@ -14,9 +14,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/LucasXlab/vericode"
-Repository = "https://github.com/LucasXlab/vericode"
-Issues = "https://github.com/LucasXlab/vericode/issues"
+Homepage = "https://github.com/LucasYanzy/vericode"
+Repository = "https://github.com/LucasYanzy/vericode"
+Issues = "https://github.com/LucasYanzy/vericode/issues"
 
 [project.scripts]
 vericode = "vericode.cli:main"
