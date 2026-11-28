@@ -7,7 +7,7 @@ This file merges the entries written by the two parallel sessions; every item ma
 ## [Unreleased]
 
 - Four external pull requests (#7–#10) are open and under review.
-- No PyPI publication under a non-conflicting name, no Git tag, no GitHub Release yet.
+- Not yet published to PyPI under a non-conflicting name. v0.2.0 is tagged with a GitHub Release.
 - No external community posts (Show HN / Reddit / X / 中文社区); copy is prepared in `phase8/LAUNCH-FINAL.md`.
 
 ## [0.2.0] - 2026-11-28
