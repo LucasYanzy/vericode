@@ -28,7 +28,10 @@ def render_report(report: dict[str, Any], console: Console | None = None) -> Non
             STATUS_ICON.get(check["status"], check["status"]),
             (check.get("detail") or "")[:200],
         )
-    console.print(table)
+    if report.get("checks"):
+        console.print(table)
+    else:
+        console.print(f"[bold]VeriCode · {report.get('target')}[/]")
 
     secrets = report.get("secrets") or []
     if secrets:
@@ -43,7 +46,11 @@ def render_report(report: dict[str, Any], console: Console | None = None) -> Non
     else:
         console.print("[green]✓ No hardcoded secrets detected[/]")
 
-    if "cves" in report:
+    if "cves" in report and not report.get("network_checks", True) and not report.get("checks"):
+        pass  # single file or --no-checks with --no-cve: nothing to say about dependencies
+    elif "cves" in report and not report.get("network_checks", True):
+        console.print("[dim]– Dependency checks skipped (--no-cve)[/]")
+    elif "cves" in report:
         cves = report["cves"] or []
         if cves:
             ct = Table(title=f"Dependency vulnerabilities: {len(cves)}")
@@ -57,7 +64,7 @@ def render_report(report: dict[str, Any], console: Console | None = None) -> Non
         else:
             console.print("[green]✓ No known vulnerabilities in dependencies[/]")
 
-    if "phantoms" in report:
+    if "phantoms" in report and report.get("network_checks", True):
         phantoms = report["phantoms"] or []
         if phantoms:
             pt = Table(title=f"Dependencies that may be hallucinated: {len(phantoms)}")
@@ -77,7 +84,7 @@ def render_report(report: dict[str, Any], console: Console | None = None) -> Non
             console.print(pt)
             for p in phantoms[:5]:
                 console.print(f"  [dim]{p['name']}: {p['detail']}[/]")
-        elif report.get("checks"):
+        else:
             console.print(
                 "[green]✓ Every declared dependency exists and none looks like a squat[/]"
             )

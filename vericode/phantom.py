@@ -23,6 +23,9 @@ import requests
 NEW_DAYS = 30
 MAX_PACKAGES = 120
 TIMEOUT = 6
+# npm packages above this many weekly downloads are established: skip the age lookup.
+ESTABLISHED_WEEKLY_DOWNLOADS = 10_000
+NPM_DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week/"
 
 # A short list of very popular names; lookalikes of these are a classic trap.
 POPULAR_PYPI = {
@@ -305,11 +308,46 @@ def _url(ecosystem: str, name: str) -> str:
     return "https://registry.npmjs.org/" + name.replace("/", "%2f")
 
 
+def _npm_weekly_downloads(name: str, get: Callable) -> Optional[int]:
+    """Weekly downloads from npm's tiny downloads API, or None when unknown.
+
+    Full npm documents of big packages are huge (typescript is ~16 MB), so a
+    package that is clearly established is settled with this ~100-byte call.
+    """
+    try:
+        resp = get(NPM_DOWNLOADS + name, timeout=TIMEOUT, headers={"Accept": "application/json"})
+        if resp.status_code != 200:
+            return None
+        downloads = resp.json().get("downloads")
+        return downloads if isinstance(downloads, int) else None
+    except (requests.RequestException, ValueError, AttributeError):
+        return None
+
+
 def check_one(
     ecosystem: str, name: str, get: Callable = requests.get, now: Optional[datetime] = None
 ) -> list[Phantom]:
     now = now or datetime.now(timezone.utc)
     found: list[Phantom] = []
+    like = lookalike(ecosystem, name)
+    lookalike_finding = (
+        [
+            Phantom(
+                ecosystem,
+                name,
+                "lookalike",
+                f"One letter away from the popular package '{like}'. "
+                "Make sure this is the one you meant.",
+                "medium",
+            )
+        ]
+        if like
+        else []
+    )
+    if ecosystem == "npm":
+        weekly = _npm_weekly_downloads(name, get)
+        if weekly is not None and weekly >= ESTABLISHED_WEEKLY_DOWNLOADS:
+            return lookalike_finding
     try:
         resp = get(_url(ecosystem, name), timeout=TIMEOUT, headers={"Accept": "application/json"})
     except requests.RequestException:
@@ -347,19 +385,7 @@ def check_one(
                     "high",
                 )
             )
-    like = lookalike(ecosystem, name)
-    if like:
-        found.append(
-            Phantom(
-                ecosystem,
-                name,
-                "lookalike",
-                f"One letter away from the popular package '{like}'. "
-                "Make sure this is the one you meant.",
-                "medium",
-            )
-        )
-    return found
+    return found + lookalike_finding
 
 
 def check(

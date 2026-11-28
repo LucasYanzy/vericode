@@ -68,14 +68,56 @@ AI 编码 Agent 写出来的代码「看起来对」但常常不对。VeriCode �
 ## 快速开始
 
 ```bash
-git clone https://github.com/LucasYanzy/vericode.git && cd vericode
-pip install -e .
-vericode .                 # 扫描当前项目
+pipx install git+https://github.com/LucasYanzy/vericode    # 或：pip install git+https://…
+vericode .                          # 全部检查：类型检查、测试、密钥、依赖
+vericode . --no-checks              # 只做安全检查：密钥 + 依赖
 ```
 
 > **安装说明**：PyPI 上的 `vericode` 名字已被 2025 年另一个作者发布的同名包
 > （pylint/flake8 包装器）占用。本项目改用 `vericode-cli` 作为发行名、命令仍是 `vericode`；
 > 在改用独立名字发布前，请从本仓库安装，直接 `pip install vericode` 会装错工具。
+
+## 接入 CI 和每次提交
+
+**GitHub Action**：发现硬编码密钥、AI 编造的包或已知 CVE 时让任务失败，并在 Security
+页面把每个问题标到具体那一行：
+
+```yaml
+# .github/workflows/vericode.yml
+name: VeriCode
+on: [push, pull_request]
+jobs:
+  vericode:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v7
+      - id: vericode
+        uses: LucasYanzy/vericode@v0.3.0
+      - if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with: { sarif_file: "${{ steps.vericode.outputs.sarif-file }}" }
+```
+
+参数：`path`（默认 `.`）、`checks`（设为 `true` 时同时跑类型检查和测试）、`strict`（默认
+`true`）、`args`（如 `--exclude tests`）、`sarif-file`。
+
+**pre-commit**：提交里出现密钥或不存在的包时直接拦下：
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/LucasYanzy/vericode
+    rev: v0.3.0
+    hooks:
+      - id: vericode          # 密钥 + 依赖检查（需要联网）
+      # - id: vericode-offline  # 只查密钥，不联网
+```
+
+**其他 CI**：`vericode . --no-checks --strict --sarif vericode.sarif` 发现问题时退出码为 1，
+并输出 [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)，
+GitLab、Azure DevOps 或任何 SARIF 查看器都能读。SARIF 里永远不会写入密钥原文。
+
 
 ## 功能
 
@@ -94,7 +136,7 @@ vericode .                 # 扫描当前项目
   PyPI 或 npm：包是否存在（不存在为 **critical**）、是否 30 天内才首次发布
   （**high**）、是否和某个热门包只差一个字母，比如 `reqeusts`（**medium**）。
   critical 和 high 会让检查失败。
-- **`--json`** 供程序消费，**`--strict`** 用于 CI，**`--no-cve`** 跳过联网（CVE 和包注册表查询），
+- **`--json`** 供程序消费，**`--strict`** 用于 CI，**`--no-cve`** 跳过联网（CVE 和包注册表查询），**`--no-checks`** 只做安全检查，**`--sarif FILE`** 输出给代码扫描，
   **`--exclude`** 忽略指定路径。
 
 > **密钥值默认打码。** 一个会把发现的凭证原样打印出来的扫描器，一旦输出被贴进
@@ -118,7 +160,8 @@ flowchart TD
 
 ## 路线图
 
-- [ ] SARIF 输出，接入 GitHub code scanning
+- [x] SARIF 输出，接入 GitHub code scanning
+- [x] GitHub Action 和 pre-commit 钩子
 - [ ] HTML 报告
 - [ ] 历史趋势对比
 - [ ] 可配置的规则白/黑名单

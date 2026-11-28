@@ -25,3 +25,22 @@ jobs:
         run: python -m ruff format --check .
       - name: Test
         run: python -m pytest --cov=vericode --cov-report=term-missing
+
+  # Run the published GitHub Action on this repository and send results to code scanning.
+  action:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - id: vericode
+        uses: ./
+        with:
+          # tests/ holds deliberately fake secrets for the scanner's own tests.
+          args: --exclude tests
+      - if: always() && github.event_name == 'push'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.vericode.outputs.sarif-file }}
+          category: vericode

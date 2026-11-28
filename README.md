@@ -70,9 +70,9 @@ AI coding agents write code that *looks* right but often isn't. VeriCode is the
 ## Quick Start
 
 ```bash
-git clone https://github.com/LucasYanzy/vericode.git && cd vericode
-pip install -e .
-vericode .                 # scan the current project
+pipx install git+https://github.com/LucasYanzy/vericode    # or: pip install git+https://…
+vericode .                          # everything: type-check, tests, secrets, dependencies
+vericode . --no-checks              # security only: secrets + dependencies
 ```
 
 > **Install note:** the PyPI name `vericode` is already taken by an unrelated
@@ -80,6 +80,48 @@ vericode .                 # scan the current project
 > publishes under a distinct name, install from the repository above — `pip install vericode`
 > would install the wrong tool. The distribution name in `pyproject.toml` is `vericode-cli`;
 > the command is still `vericode`.
+
+## Use it in CI and before every commit
+
+**GitHub Action.** Fails the job on a hardcoded secret, a hallucinated package or a
+known CVE, and shows each finding on the exact line in the Security tab:
+
+```yaml
+# .github/workflows/vericode.yml
+name: VeriCode
+on: [push, pull_request]
+jobs:
+  vericode:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v7
+      - id: vericode
+        uses: LucasYanzy/vericode@v0.3.0
+      - if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with: { sarif_file: "${{ steps.vericode.outputs.sarif-file }}" }
+```
+
+Inputs: `path` (default `.`), `checks` (`true` to also run your type-check and tests),
+`strict` (default `true`), `args` (e.g. `--exclude tests`), `sarif-file`.
+
+**pre-commit.** Blocks a commit that adds a secret or a package that doesn't exist:
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/LucasYanzy/vericode
+    rev: v0.3.0
+    hooks:
+      - id: vericode          # secrets + dependency checks (uses the network)
+      # - id: vericode-offline  # secrets only, no network
+```
+
+**Any other CI.** `vericode . --no-checks --strict --sarif vericode.sarif` exits 1 on a
+finding and writes [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+for GitLab, Azure DevOps or any SARIF viewer. Secret values are never written to SARIF.
+
 
 ## Features
 
@@ -101,7 +143,8 @@ vericode .                 # scan the current project
   the last 30 days (**high**), and whether it is one letter away from a very
   popular package such as `reqeusts` (**medium**). Critical and high fail the run.
 - **`--json`** for machine consumption, **`--strict`** for CI, **`--no-cve`**
-  to skip the network (CVE and registry lookups), **`--exclude`** to ignore paths.
+  to skip the network (CVE and registry lookups), **`--no-checks`** for security checks
+  only, **`--sarif FILE`** for code scanning, **`--exclude`** to ignore paths.
 
 > **Secret values are masked by default.** A scanner that prints the credential it
 > found becomes a liability the moment its output is pasted into a CI log or a bug
@@ -125,7 +168,8 @@ flowchart TD
 
 ## Roadmap
 
-- [ ] SARIF output for GitHub code scanning
+- [x] SARIF output for GitHub code scanning
+- [x] GitHub Action and pre-commit hook
 - [ ] HTML report
 - [ ] Historical trend comparison
 - [ ] Configurable rule allow/deny lists

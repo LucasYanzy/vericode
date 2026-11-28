@@ -1,0 +1,13 @@
+- id: vericode
+  name: VeriCode (secrets, hallucinated packages, CVEs)
+  description: Block commits that add a hardcoded secret, a dependency that doesn't exist, or a vulnerable one.
+  entry: vericode . --no-checks --strict
+  language: python
+  pass_filenames: false
+  stages: [pre-commit, pre-push]
+- id: vericode-offline
+  name: VeriCode secrets (offline)
+  description: Only the secret scan; no network.
+  entry: vericode . --no-checks --no-cve --strict
+  language: python
+  pass_filenames: false

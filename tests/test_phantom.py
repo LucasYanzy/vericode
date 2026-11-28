@@ -130,3 +130,28 @@ def test_strict_exits_nonzero_on_a_hallucinated_dependency(tmp_path, monkeypatch
     assert (
         CliRunner().invoke(main, [str(tmp_path), "--strict", "--json", "--no-cve"]).exit_code == 0
     )
+
+
+def test_established_npm_packages_skip_the_full_document():
+    calls = []
+
+    def get(url, timeout, headers):
+        calls.append(url)
+        if "api.npmjs.org/downloads" in url:
+            return Resp(200, {"downloads": 50_000_000 if url.endswith("/typescript") else 3})
+        if url.endswith("/tiny-new-thing"):
+            return Resp(200, {"time": {"created": "2026-11-27T00:00:00Z"}})
+        return Resp(404)
+
+    assert phantom.check([("npm", "typescript")], get=get, now=NOW) == []
+    assert calls == ["https://api.npmjs.org/downloads/point/last-week/typescript"]
+
+    found = phantom.check([("npm", "tiny-new-thing")], get=get, now=NOW)
+    assert [f.problem for f in found] == ["new"]
+    # A lookalike is still flagged even when it is popular.
+    assert [
+        f.problem
+        for f in phantom.check(
+            [("npm", "expres")], get=lambda *a, **k: Resp(200, {"downloads": 10**6}), now=NOW
+        )
+    ] == ["lookalike"]
