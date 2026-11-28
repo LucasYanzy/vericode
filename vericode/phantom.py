@@ -1,7 +1,8 @@
 """Hallucinated-dependency check ("slopsquatting").
 
-AI assistants regularly name packages that don't exist (about one in five
-package suggestions in Spracklen et al., USENIX Security 2025), and attackers
+AI assistants regularly name packages that don't exist (5.2% of suggestions from
+commercial models, 21.7% from open-source ones in Spracklen et al., USENIX
+Security 2025), and attackers
 register those names. For each dependency a project declares, this asks the
 public registry whether it exists and when it first appeared, and flags names
 one edit away from very popular packages. Network failures are skipped, never

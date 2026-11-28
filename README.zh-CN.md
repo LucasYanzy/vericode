@@ -9,6 +9,8 @@
 类型检查 · 跑测试 · 扫描硬编码密钥 · 揪出 AI 编造的依赖包 · 检查依赖已知漏洞。
 一条命令，无需配置，代码不出本机（CVE 查询免密钥、匿名）。
 
+**[官网和在线包检查](https://lucasyanzy.github.io/vericode/)** · [English](README.md)
+
 [![CI](https://github.com/LucasYanzy/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasYanzy/vericode/actions)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
@@ -129,12 +131,13 @@ GitLab、Azure DevOps 或任何 SARIF 查看器都能读。SARIF 里永远不会
   Stripe / GitHub / GitLab Token、JWT 以及通用的 `api_key = "..."` 赋值。
 - **CVE 检查**：解析 `requirements.txt`、`Pipfile.lock`、`package-lock.json`、
   `go.mod`、`Cargo.lock`，并查询免费、免密钥的 [OSV API](https://osv.dev)。
+- **在浏览器里试**：[官网](https://lucasyanzy.github.io/vericode/)可以直接问 PyPI 或 npm 某个包名是否真实存在，规则和命令行一样。
 - **AI 编造依赖检查**（"slopsquatting"）：AI 助手经常写出根本不存在的包名
   （[Spracklen 等，USENIX Security 2025](https://arxiv.org/abs/2406.10279)
-  测得约五分之一的推荐包不存在），攻击者会抢注这些名字。VeriCode 会对
+  测得商用模型推荐的包有 5.2% 不存在，开源模型高达 21.7%），攻击者会抢注这些名字。VeriCode 会对
   `requirements*.txt`、`pyproject.toml`、`package.json` 里声明的每个包去问
   PyPI 或 npm：包是否存在（不存在为 **critical**）、是否 30 天内才首次发布
-  （**high**）、是否和某个热门包只差一个字母，比如 `reqeusts`（**medium**）。
+  （**high**）、是否和某个热门包只差一个字母，比如把 `numpy` 写成 `numpi`（**medium**）。
   critical 和 high 会让检查失败。
 - **`--json`** 供程序消费，**`--strict`** 用于 CI，**`--no-cve`** 跳过联网（CVE 和包注册表查询），**`--no-checks`** 只做安全检查，**`--sarif FILE`** 输出给代码扫描，
   **`--exclude`** 忽略指定路径。

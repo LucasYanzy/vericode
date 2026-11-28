@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriCode · Verify AI-written code before you ship it</title>
+<meta name="description" content="One command that type-checks, runs tests, finds hardcoded secrets, catches packages your AI made up, and checks dependencies for CVEs. Local, free, no account.">
+<meta property="og:title" content="VeriCode · Your AI just imported a package that doesn't exist">
+<meta property="og:description" content="Type-check, tests, secrets, hallucinated packages and CVEs in one command. GitHub Action, pre-commit hook and SARIF included.">
+<meta property="og:image" content="https://lucasyanzy.github.io/vericode/og.png">
+<meta property="og:url" content="https://lucasyanzy.github.io/vericode/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c1210'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%2334d399' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>document.documentElement.classList.add("js")</script>
+<style>
+  :root {
+    --bg: #0a0f0d; --bg2: #0d1411; --panel: #111a16; --panel2: #15211c; --line: #1f2e27; --line2: #2a3d34;
+    --text: #e9f2ee; --dim: #b4c4bc; --muted: #7d9188;
+    --ok: #34d399; --ok-soft: rgba(52, 211, 153, .12); --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, .12);
+    --bad: #f87171; --bad-soft: rgba(248, 113, 113, .12); --info: #7dd3fc;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: var(--ok); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, kbd, pre { font-family: var(--mono); }
+  [data-lang="en"] [lang="zh"], [data-lang="zh"] [lang="en"] { display: none !important; }
+
+  /* Background: a faint grid and a green glow behind the hero */
+  .bgfx { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 72% -8%, rgba(52, 211, 153, .16), transparent 60%),
+      radial-gradient(700px 480px at 0% 30%, rgba(125, 211, 252, .06), transparent 60%),
+      linear-gradient(var(--bg), var(--bg)); }
+  .bgfx::after { content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 48px 48px; mask-image: radial-gradient(ellipse at 50% 0%, #000 30%, transparent 75%); }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; color: var(--text); font-size: 18px; }
+  .brand:hover { text-decoration: none; }
+  .mark { width: 30px; height: 30px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line2); display: grid; place-items: center; }
+  .navr { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+  .navr a.plain { color: var(--dim); }
+  .toggle { display: inline-flex; border: 1px solid var(--line2); border-radius: 999px; padding: 2px; }
+  .toggle button { all: unset; cursor: pointer; padding: 4px 11px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+  .toggle button[aria-pressed="true"] { background: var(--panel2); color: var(--text); }
+  .gh { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line2); color: var(--text); }
+  .gh:hover { border-color: var(--ok); text-decoration: none; }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: 1.02fr 1fr; gap: 56px; align-items: center; padding: 56px 0 72px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 12.5px/1 var(--mono); letter-spacing: .04em; color: var(--ok);
+    background: var(--ok-soft); border: 1px solid rgba(52,211,153,.25); padding: 7px 11px; border-radius: 999px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(52,211,153,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  h1 { font-size: clamp(38px, 5.4vw, 62px); line-height: 1.04; letter-spacing: -.035em; margin: 20px 0 18px; font-weight: 750; }
+  h1 .strike { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--bad); text-decoration-thickness: 3px; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, var(--ok), #a7f3d0); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: 18.5px; color: var(--dim); max-width: 34em; margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .install { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; padding: 11px 12px 11px 16px; font: 14px var(--mono); color: var(--text); max-width: 100%; }
+  .install .p { color: var(--ok); user-select: none; }
+  .install code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .copy { all: unset; cursor: pointer; font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 9px; white-space: nowrap; }
+  .copy:hover { color: var(--text); border-color: var(--ok); }
+  .copy.done { color: var(--ok); border-color: var(--ok); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 12px; font-weight: 650; font-size: 15px; }
+  .btn.primary { background: var(--ok); color: #04130c; }
+  .btn.primary:hover { text-decoration: none; filter: brightness(1.08); }
+  .btn.ghost { color: var(--text); border: 1px solid var(--line2); }
+  .btn.ghost:hover { text-decoration: none; border-color: var(--ok); }
+  .trust { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 26px; color: var(--muted); font-size: 13.5px; }
+  .trust span::before { content: "✓ "; color: var(--ok); }
+
+  /* Live checker */
+  .checker { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line2); border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.7), 0 0 0 1px rgba(52,211,153,.04) inset; }
+  .checker h2 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.01em; }
+  .checker .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .eco { display: inline-flex; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+  .eco button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 8px; font: 600 13px var(--mono); color: var(--muted); }
+  .eco button[aria-pressed="true"] { background: var(--panel2); color: var(--text); box-shadow: 0 0 0 1px var(--line2) inset; }
+  .field { display: flex; gap: 8px; }
+  .field input { flex: 1; min-width: 0; background: var(--bg2); border: 1px solid var(--line2); color: var(--text); border-radius: 12px; padding: 13px 14px; font: 15px var(--mono); outline: none; }
+  .field input:focus { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .field button { all: unset; cursor: pointer; background: var(--ok); color: #04130c; font-weight: 700; padding: 0 18px; border-radius: 12px; font-size: 14.5px; }
+  .field button:disabled { opacity: .6; cursor: progress; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 4px; }
+  .chips span { font-size: 12.5px; color: var(--muted); align-self: center; margin-right: 2px; }
+  .chip { all: unset; cursor: pointer; font: 12.5px var(--mono); color: var(--dim); border: 1px dashed var(--line2); padding: 4px 9px; border-radius: 8px; }
+  .chip:hover { color: var(--text); border-color: var(--ok); border-style: solid; }
+  .result { margin-top: 14px; min-height: 112px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); padding: 16px; display: grid; gap: 6px; align-content: start; }
+  .result.empty { color: var(--muted); font-size: 14px; place-content: center; text-align: center; }
+  .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 700; font-size: 16.5px; }
+  .verdict code { word-break: break-all; }
+  .badge { font: 700 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 7px; border-radius: 6px; }
+  .b-critical { background: var(--bad-soft); color: var(--bad); }
+  .b-high { background: var(--warn-soft); color: var(--warn); }
+  .b-medium { background: rgba(125,211,252,.12); color: var(--info); }
+  .b-ok { background: var(--ok-soft); color: var(--ok); }
+  .result p { margin: 0; color: var(--dim); font-size: 14px; }
+  .result .meta { color: var(--muted); font: 12.5px var(--mono); }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--line2); border-top-color: var(--ok); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .privacy { margin: 12px 2px 0; font-size: 12px; color: var(--muted); }
+
+  /* Sections */
+  section { padding: 76px 0; }
+  .kicker { font: 600 12.5px var(--mono); color: var(--ok); letter-spacing: .08em; text-transform: uppercase; }
+  h2.title { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.12; letter-spacing: -.025em; margin: 10px 0 14px; }
+  .intro { color: var(--dim); font-size: 17px; max-width: 42em; margin: 0 0 36px; }
+
+  /* Terminal */
+  .term { background: #070b09; border: 1px solid var(--line2); border-radius: 16px; overflow: hidden; box-shadow: 0 40px 90px -40px rgba(0,0,0,.8); }
+  .term .bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .term .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2c3a33; }
+  .term .bar b { margin-left: 10px; font: 500 12.5px var(--mono); color: var(--muted); }
+  .term .bar button { all: unset; cursor: pointer; margin-left: auto; font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--line2); border-radius: 7px; padding: 3px 9px; }
+  .term .bar button:hover { color: var(--text); }
+  .term pre { margin: 0; padding: 20px 22px 24px; font-size: 13.4px; line-height: 1.62; min-height: 470px; color: #cfe0d8; white-space: pre; overflow-x: auto; }
+  .t-ok { color: var(--ok); } .t-bad { color: var(--bad); } .t-warn { color: var(--warn); } .t-dim { color: var(--muted); } .t-info { color: var(--info); } .t-b { font-weight: 700; color: var(--text); }
+  .cursor { display: inline-block; width: 8px; height: 1.1em; vertical-align: -2px; background: var(--ok); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .stat .n { font-size: 44px; font-weight: 760; letter-spacing: -.03em; line-height: 1; }
+  .stat .n small { font-size: 22px; color: var(--muted); font-weight: 600; }
+  .stat .l { color: var(--dim); margin-top: 10px; font-size: 15px; }
+  .cite { margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .story { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { border-left: 2px solid var(--line2); padding: 4px 0 4px 16px; color: var(--dim); font-size: 15px; }
+  .step b { display: block; color: var(--text); margin-bottom: 4px; }
+  .step:nth-child(3) { border-color: var(--bad); }
+
+  /* Checks grid */
+  .grid4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; position: relative; overflow: hidden; transition: border-color .2s, transform .2s; }
+  .card:hover { border-color: var(--line2); transform: translateY(-2px); }
+  .card .ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--panel2); border: 1px solid var(--line2); margin-bottom: 14px; font-size: 19px; }
+  .card h3 { margin: 0 0 6px; font-size: 18.5px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--dim); font-size: 15px; }
+  .card .ex { margin-top: 14px; font: 12.5px/1.6 var(--mono); color: var(--muted); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; }
+  .card.new { border-color: rgba(52,211,153,.35); }
+  .card.new::after { content: "NEW"; position: absolute; top: 18px; right: 18px; font: 700 10.5px var(--mono); letter-spacing: .1em; color: var(--ok); background: var(--ok-soft); padding: 4px 7px; border-radius: 6px; }
+
+  /* CI tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { all: unset; cursor: pointer; padding: 8px 14px; border-radius: 10px; font: 600 14px var(--sans); color: var(--muted); border: 1px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--text); background: var(--panel); border-color: var(--line2); }
+  .code { position: relative; background: #070b09; border: 1px solid var(--line2); border-radius: 14px; }
+  .code pre { margin: 0; padding: 20px 22px; font-size: 13.4px; line-height: 1.65; color: #cfe0d8; overflow-x: auto; }
+  .code .copy { position: absolute; top: 12px; right: 12px; background: var(--panel); }
+  .k { color: var(--info); } .s { color: #a7f3d0; } .c { color: var(--muted); }
+  .note { color: var(--muted); font-size: 14px; margin-top: 12px; }
+  .ci-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; }
+  .alert { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; overflow: hidden; font-size: 14px; }
+  .alert .h { padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .alert .row { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+  .alert .row:last-child { border-bottom: 0; }
+  .alert .row b { font-weight: 650; }
+  .alert .row span { font: 12.5px var(--mono); color: var(--muted); }
+
+  /* Compare */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  th, td { padding: 13px 16px; text-align: center; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; color: var(--dim); }
+  thead th { color: var(--muted); font-weight: 600; font-size: 13.5px; background: var(--bg2); }
+  thead th.us { color: var(--ok); }
+  td.us { background: rgba(52,211,153,.05); }
+  tr:last-child td { border-bottom: 0; }
+  .y { color: var(--ok); font-weight: 700; } .n { color: #4b5a53; } .m { color: var(--warn); }
+
+  /* Footer */
+  .final { text-align: center; padding: 90px 0 70px; }
+  .final h2 { font-size: clamp(30px, 4vw, 46px); letter-spacing: -.03em; margin: 0 0 14px; }
+  .final p { color: var(--dim); margin: 0 auto 26px; max-width: 34em; }
+  .final .cta { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 13.5px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer a { color: var(--dim); }
+
+  .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+  .js .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; transform: none; transition: none; } .dot, .cursor { animation: none; } html { scroll-behavior: auto; } }
+  .hero > *, .ci-grid > *, .cta, .install { min-width: 0; }
+  @media (max-width: 920px) {
+    .hero, .ci-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+    .install { width: 100%; }
+    .eyebrow { white-space: normal; line-height: 1.4; }
+    .wrap { padding: 0 18px; }
+    .navr { gap: 10px; }
+    .gh { padding: 6px 10px; }
+    .toggle button { padding: 4px 9px; white-space: nowrap; }
+    .hero { padding-top: 28px; }
+    .field button { padding: 0 14px; }
+    .stats, .story { grid-template-columns: 1fr; }
+    .grid4 { grid-template-columns: 1fr; }
+    .navr a.plain { display: none; }
+    .term pre { font-size: 11px; min-height: 0; padding: 16px; }
+    .code pre { font-size: 12px; padding: 16px; }
+    section { padding: 56px 0; }
+    table { font-size: 13px; } th, td { padding: 10px 8px; }
+  }
+</style>
+</head>
+<body data-lang="en">
+<div class="bgfx"></div>
+
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><span class="mark"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>VeriCode</a>
+    <div class="navr">
+      <a class="plain" href="#checks"><span lang="en">Checks</span><span lang="zh">功能</span></a>
+      <a class="plain" href="#ci"><span lang="en">CI &amp; pre-commit</span><span lang="zh">接入 CI</span></a>
+      <a class="plain" href="#compare"><span lang="en">Compare</span><span lang="zh">对比</span></a>
+      <div class="toggle"><button data-lang-set="en" aria-pressed="true">EN</button><button data-lang-set="zh" aria-pressed="false">中文</button></div>
+      <a class="gh" href="https://github.com/LucasYanzy/vericode"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <span class="eyebrow"><span class="dot"></span><span lang="en">v0.3.0 · GitHub Action · pre-commit · SARIF</span><span lang="zh">v0.3.0 · GitHub Action · pre-commit · SARIF</span></span>
+      <h1 lang="en">Your AI wrote it.<br><em>Verify it</em> before you ship it.</h1>
+      <h1 lang="zh">代码是 AI 写的，<br>上线前<em>先验证</em>。</h1>
+      <p class="lede" lang="en">One command type-checks your project, runs the tests, finds hardcoded secrets, catches <b>packages your assistant made up</b>, and checks every dependency for known CVEs. It runs on your machine, needs no account and costs nothing.</p>
+      <p class="lede" lang="zh">一条命令：类型检查、跑测试、找出硬编码密钥、揪出 <b>AI 编造的依赖包</b>、检查每个依赖的已知漏洞。在你自己电脑上跑，不用注册，完全免费。</p>
+      <div class="cta">
+        <div class="install"><span class="p">$</span><code id="install-cmd">pipx install git+https://github.com/LucasYanzy/vericode</code><button class="copy" data-copy="#install-cmd"><span lang="en">Copy</span><span lang="zh">复制</span></button></div>
+      </div>
+      <div class="trust">
+        <span lang="en">MIT licensed</span><span lang="zh">MIT 开源</span>
+        <span lang="en">Python, Node, Go, Rust</span><span lang="zh">支持 Python / Node / Go / Rust</span>
+        <span lang="en">Secrets never printed</span><span lang="zh">密钥默认打码</span>
+      </div>
+    </div>
+
+    <div class="checker" id="try">
+      <h2 lang="en">Is this package real?</h2>
+      <h2 lang="zh">这个包真的存在吗？</h2>
+      <p class="sub" lang="en">Paste a package name from AI-written code. This asks the real registry, the same way VeriCode does.</p>
+      <p class="sub" lang="zh">粘贴 AI 写的代码里的包名。这里会直接问真实的包注册表，和 VeriCode 的检查方式一样。</p>
+      <div class="eco" role="group" aria-label="Registry"><button data-eco="PyPI" aria-pressed="true">PyPI</button><button data-eco="npm" aria-pressed="false">npm</button></div>
+      <form class="field" id="pkg-form" autocomplete="off">
+        <input id="pkg" spellcheck="false" placeholder="e.g. fastapi-auth-helper" aria-label="Package name">
+        <button id="pkg-go" type="submit"><span lang="en">Check</span><span lang="zh">检查</span></button>
+      </form>
+      <div class="chips" id="chips"><span lang="en">Try:</span><span lang="zh">试试：</span></div>
+      <div class="result empty" id="result"><span lang="en">Results appear here.</span><span lang="zh">结果会显示在这里。</span></div>
+      <p class="privacy" lang="en">Your browser asks pypi.org or npmjs.org directly. Nothing is sent to us.</p>
+      <p class="privacy" lang="zh">由你的浏览器直接查询 pypi.org 或 npmjs.org，不会发送到我们这里。</p>
+    </div>
+  </header>
+</div>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="kicker"><span lang="en">One command</span><span lang="zh">一条命令</span></div>
+      <h2 class="title" lang="en">Everything an AI pull request can get wrong, in one run</h2>
+      <h2 class="title" lang="zh">AI 写的代码可能出错的地方，一次跑完</h2>
+      <p class="intro" lang="en">Code that looks right still breaks types, fails tests, leaks a key or installs a package nobody has ever published. VeriCode checks all of it before you commit.</p>
+      <p class="intro" lang="zh">看起来没问题的代码，照样可能类型不对、测试不过、泄露密钥，或者装了一个从来没人发布过的包。VeriCode 在你提交前把这些全查一遍。</p>
+    </div>
+    <div class="term reveal">
+      <div class="bar"><i></i><i></i><i></i><b>~/projects/invoice-api</b><button id="replay"><span lang="en">↻ Replay</span><span lang="zh">↻ 重放</span></button></div>
+      <pre id="term" aria-label="Example VeriCode run"></pre>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="kicker"><span lang="en">Why the package check matters</span><span lang="zh">为什么要查依赖包</span></div>
+      <h2 class="title" lang="en">AI assistants invent packages. Attackers register them.</h2>
+      <h2 class="title" lang="zh">AI 会编造包名，攻击者会抢注这些名字。</h2>
+      <p class="intro" lang="en">It's called <b>slopsquatting</b>. A model suggests <code>pip install</code> for a name that sounds right but doesn't exist. The same made-up names come back again and again, so an attacker only has to publish one and wait.</p>
+      <p class="intro" lang="zh">这叫 <b>slopsquatting</b>（AI 幻觉包抢注）。模型推荐 <code>pip install</code> 一个听起来很合理、但其实不存在的名字。同样的假名字会被反复推荐，攻击者只要抢先发布一个，然后等着就行。</p>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><div class="n">21.7<small>%</small></div><div class="l" lang="en">of packages suggested by open-source models didn't exist</div><div class="l" lang="zh">开源模型推荐的包里，有这么多根本不存在</div></div>
+      <div class="stat"><div class="n">5.2<small>%</small></div><div class="l" lang="en">on average, even for commercial models</div><div class="l" lang="zh">即使是商用模型，平均也有这么多</div></div>
+      <div class="stat"><div class="n">205,474</div><div class="l" lang="en">unique made-up package names across 576,000 code samples</div><div class="l" lang="zh">在 57.6 万段生成代码里出现的不重复假包名</div></div>
+    </div>
+    <p class="cite reveal" lang="en">Source: Spracklen et al., <a href="https://arxiv.org/abs/2406.10279">“We Have a Package for You!”</a>, USENIX Security 2025. 16 code-generating models, Python and JavaScript.</p>
+    <p class="cite reveal" lang="zh">来源：Spracklen 等，<a href="https://arxiv.org/abs/2406.10279">“We Have a Package for You!”</a>，USENIX Security 2025。测试了 16 个代码生成模型，Python 和 JavaScript。</p>
+    <div class="story reveal">
+      <div class="step" lang="en"><b>1. The model guesses</b>Your assistant adds <code>fastapi-auth-helper</code> to requirements.txt. It sounds real.</div>
+      <div class="step" lang="zh"><b>1. 模型瞎猜</b>AI 助手把 <code>fastapi-auth-helper</code> 写进 requirements.txt，名字听起来很真。</div>
+      <div class="step" lang="en"><b>2. Someone registers it</b>The name was free, so an attacker publishes a package under it with an install script.</div>
+      <div class="step" lang="zh"><b>2. 有人抢注</b>这个名字没人用，攻击者就用它发布一个带安装脚本的包。</div>
+      <div class="step" lang="en"><b>3. You install it</b>CI runs <code>pip install -r requirements.txt</code>. VeriCode would have stopped it at step 1.</div>
+      <div class="step" lang="zh"><b>3. 你装上了</b>CI 执行 <code>pip install -r requirements.txt</code>。VeriCode 在第 1 步就会拦下。</div>
+    </div>
+  </div>
+</section>
+
+<section id="checks">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="kicker"><span lang="en">What it checks</span><span lang="zh">检查什么</span></div>
+      <h2 class="title" lang="en">Four checks, zero setup</h2>
+      <h2 class="title" lang="zh">四项检查，零配置</h2>
+      <p class="intro" lang="en">VeriCode detects the project type and uses the tools you already have. If a tool isn't installed it says so instead of pretending the check passed.</p>
+      <p class="intro" lang="zh">VeriCode 自动识别项目类型，用你已经装好的工具。工具没装就直说跳过，不会假装检查通过。</p>
+    </div>
+    <div class="grid4">
+      <div class="card new reveal"><div class="ico">👻</div>
+        <h3 lang="en">Hallucinated packages</h3><h3 lang="zh">AI 编造的包</h3>
+        <p lang="en">Every package in requirements, pyproject.toml and package.json is looked up on PyPI or npm. Missing is critical, published in the last 30 days is high, one letter off a popular name is medium.</p>
+        <p lang="zh">requirements、pyproject.toml、package.json 里的每个包都会去 PyPI 或 npm 查一遍。不存在是 critical，30 天内才发布是 high，和热门包只差一个字母是 medium。</p>
+        <div class="ex"><span class="t-bad">critical</span> fastapi-auth-helper  does not exist
+<span class="t-info">medium  </span> numpi                one letter from numpy</div></div>
+      <div class="card reveal"><div class="ico">🔑</div>
+        <h3 lang="en">Hardcoded secrets</h3><h3 lang="zh">硬编码密钥</h3>
+        <p lang="en">AWS, Stripe, GitHub, GitLab, Slack and npm tokens, private keys, JWTs and high-entropy strings. Values are masked in every output, so the report is safe to paste into a CI log.</p>
+        <p lang="zh">AWS、Stripe、GitHub、GitLab、Slack、npm 令牌，私钥、JWT 和高熵字符串。所有输出里密钥值都会打码，报告可以放心贴进 CI 日志。</p>
+        <div class="ex">config.py:12  AWS Access Key  <span class="t-dim">AWS_KEY = "********"</span></div></div>
+      <div class="card reveal"><div class="ico">🧪</div>
+        <h3 lang="en">Types and tests</h3><h3 lang="zh">类型检查和测试</h3>
+        <p lang="en">mypy or pyright, tsc, go vet and cargo check, then pytest, npm test, go test or cargo test. It prefers the project's own virtualenv.</p>
+        <p lang="zh">mypy 或 pyright、tsc、go vet、cargo check，然后跑 pytest、npm test、go test 或 cargo test。优先使用项目自己的虚拟环境。</p>
+        <div class="ex">typecheck  <span class="t-ok">pass</span>   mypy: no issues in 41 files
+tests      <span class="t-bad">fail</span>   2 failed, 118 passed</div></div>
+      <div class="card reveal"><div class="ico">🛡️</div>
+        <h3 lang="en">Known vulnerabilities</h3><h3 lang="zh">已知漏洞</h3>
+        <p lang="en">Lockfiles for Python, Node, Go and Rust are checked against the free OSV database. No API key, no account, nothing to sign up for.</p>
+        <p lang="zh">Python、Node、Go、Rust 的锁文件会对照免费的 OSV 漏洞库检查。不要 API 密钥，不要账号，什么都不用注册。</p>
+        <div class="ex">requests 2.19.0  <span class="t-warn">GHSA-j8r2-6x86-q33q</span>  header leak</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="ci">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="kicker"><span lang="en">Automate it</span><span lang="zh">自动化</span></div>
+      <h2 class="title" lang="en">Stop it in CI. Or before the commit even happens.</h2>
+      <h2 class="title" lang="zh">在 CI 里拦下，甚至在提交之前就拦下</h2>
+      <p class="intro" lang="en">The GitHub Action fails the job and marks each finding on its line in the Security tab. The pre-commit hook blocks the commit on your laptop.</p>
+      <p class="intro" lang="zh">GitHub Action 会让任务失败，并在 Security 页面把每个问题标到具体那一行。pre-commit 钩子则直接在你电脑上拦下这次提交。</p>
+    </div>
+    <div class="ci-grid">
+      <div class="reveal">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-tab="gha">GitHub Action</button>
+          <button role="tab" aria-selected="false" data-tab="pc">pre-commit</button>
+          <button role="tab" aria-selected="false" data-tab="cli">CLI</button>
+        </div>
+        <div class="code" data-panel="gha"><button class="copy" data-copy="#code-gha"><span lang="en">Copy</span><span lang="zh">复制</span></button><pre id="code-gha"><span class="c"># .github/workflows/vericode.yml</span>
+<span class="k">name:</span> VeriCode
+<span class="k">on:</span> [push, pull_request]
+<span class="k">jobs:</span>
+  <span class="k">vericode:</span>
+    <span class="k">runs-on:</span> ubuntu-latest
+    <span class="k">permissions:</span> { contents: read, security-events: write }
+    <span class="k">steps:</span>
+      - <span class="k">uses:</span> <span class="s">actions/checkout@v7</span>
+      - <span class="k">id:</span> vericode
+        <span class="k">uses:</span> <span class="s">LucasYanzy/vericode@v0.3.0</span>
+      - <span class="k">if:</span> always()
+        <span class="k">uses:</span> <span class="s">github/codeql-action/upload-sarif@v4</span>
+        <span class="k">with:</span> { sarif_file: <span class="s">"${{ steps.vericode.outputs.sarif-file }}"</span> }</pre></div>
+        <div class="code" data-panel="pc" hidden><button class="copy" data-copy="#code-pc"><span lang="en">Copy</span><span lang="zh">复制</span></button><pre id="code-pc"><span class="c"># .pre-commit-config.yaml</span>
+<span class="k">repos:</span>
+  - <span class="k">repo:</span> <span class="s">https://github.com/LucasYanzy/vericode</span>
+    <span class="k">rev:</span> <span class="s">v0.3.0</span>
+    <span class="k">hooks:</span>
+      - <span class="k">id:</span> vericode           <span class="c"># secrets + dependency checks</span>
+      <span class="c"># - id: vericode-offline  # secrets only, no network</span></pre></div>
+        <div class="code" data-panel="cli" hidden><button class="copy" data-copy="#code-cli"><span lang="en">Copy</span><span lang="zh">复制</span></button><pre id="code-cli"><span class="c"># everything: types, tests, secrets, dependencies</span>
+vericode .
+
+<span class="c"># security only, fail on findings, write SARIF for any CI</span>
+vericode . --no-checks --strict --sarif vericode.sarif
+
+<span class="c"># offline: skip CVE and registry lookups</span>
+vericode . --no-cve --exclude tests</pre></div>
+        <p class="note" lang="en">SARIF 2.1.0 works with GitHub code scanning, GitLab, Azure DevOps and any SARIF viewer. Secret values are never written to it.</p>
+        <p class="note" lang="zh">SARIF 2.1.0 可用于 GitHub 代码扫描、GitLab、Azure DevOps 和任何 SARIF 查看器，文件里永远不会写入密钥原文。</p>
+      </div>
+      <div class="alert reveal" aria-label="Example code scanning alerts">
+        <div class="h"><svg width="14" height="14" viewBox="0 0 16 16" fill="#7d9188"><path d="M8 0l6.5 2.5v5C14.5 11.6 11.7 15 8 16 4.3 15 1.5 11.6 1.5 7.5v-5z"/></svg><span lang="en">Security · Code scanning · VeriCode</span><span lang="zh">Security · 代码扫描 · VeriCode</span></div>
+        <div class="row"><b><span class="badge b-critical">Critical</span> <span lang="en">Dependency does not exist</span><span lang="zh">依赖包不存在</span></b><span>requirements.txt:7 · fastapi-auth-helper</span></div>
+        <div class="row"><b><span class="badge b-high">High</span> <span lang="en">AWS Access Key hardcoded</span><span lang="zh">硬编码了 AWS Access Key</span></b><span>app/config.py:12</span></div>
+        <div class="row"><b><span class="badge b-high">High</span> <span lang="en">Dependency with a known vulnerability</span><span lang="zh">依赖有已知漏洞</span></b><span>requirements.txt:3 · requests 2.19.0</span></div>
+        <div class="row"><b><span class="badge b-medium">Medium</span> <span lang="en">Name mimics a popular package</span><span lang="zh">包名在模仿热门包</span></b><span>package.json:14 · expres → express</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="kicker"><span lang="en">Compared</span><span lang="zh">对比</span></div>
+      <h2 class="title" lang="en">One tool instead of four</h2>
+      <h2 class="title" lang="zh">一个工具顶四个</h2>
+    </div>
+    <div class="reveal" style="overflow-x:auto">
+      <table>
+        <thead><tr><th></th><th class="us">VeriCode</th><th>gitleaks</th><th>Snyk</th><th>Dependabot</th><th>osv-scanner</th></tr></thead>
+        <tbody>
+          <tr><td><span lang="en">Hallucinated / squatted packages</span><span lang="zh">AI 编造 / 抢注的包</span></td><td class="us y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><span lang="en">Secret scanning</span><span lang="zh">密钥扫描</span></td><td class="us y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><span lang="en">Type-check and tests</span><span lang="zh">类型检查和测试</span></td><td class="us y">✓</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+          <tr><td><span lang="en">Dependency CVEs</span><span lang="zh">依赖漏洞</span></td><td class="us y">✓</td><td class="n">—</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+          <tr><td><span lang="en">No account needed</span><span lang="zh">不需要账号</span></td><td class="us y">✓</td><td class="y">✓</td><td class="n">—</td><td class="m">GitHub</td><td class="y">✓</td></tr>
+          <tr><td><span lang="en">SARIF + GitHub Action + pre-commit</span><span lang="zh">SARIF + Action + pre-commit</span></td><td class="us y">✓</td><td class="y">✓</td><td class="m"><span lang="en">no pre-commit</span><span lang="zh">无 pre-commit</span></td><td class="n">—</td><td class="y">✓</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="wrap final reveal">
+  <h2 lang="en">Check your project in 30 seconds</h2>
+  <h2 lang="zh">30 秒检查你的项目</h2>
+  <p lang="en">Install it, run <code>vericode .</code> in any repository, and see what your AI left behind.</p>
+  <p lang="zh">装好之后在任意仓库里运行 <code>vericode .</code>，看看 AI 给你留下了什么。</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/LucasYanzy/vericode"><span lang="en">Star on GitHub</span><span lang="zh">去 GitHub 点个星</span></a>
+    <a class="btn ghost" href="#try"><span lang="en">Check a package</span><span lang="zh">查一个包</span></a>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>VeriCode · MIT · <span lang="en">by</span><span lang="zh">作者</span> <a href="https://github.com/LucasYanzy">LucasYanzy</a></span>
+    <span><span lang="en">Also:</span><span lang="zh">其他项目：</span> <a href="https://lucasyanzy.github.io/glowbar/">Glowbar</a> · <a href="https://lucasyanzy.github.io/afterimage/">Afterimage</a></span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // ---- Language ----
+  const setLang = l => {
+    document.body.dataset.lang = l;
+    document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-lang-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.langSet === l)));
+    document.getElementById('pkg').placeholder = l === 'zh' ? '例如 fastapi-auth-helper' : 'e.g. fastapi-auth-helper';
+    try { localStorage.setItem('vc-lang', l); } catch (e) {}
+    if (lastResult) render(lastResult);
+  };
+  document.querySelectorAll('[data-lang-set]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.langSet)));
+  const zh = () => document.body.dataset.lang === 'zh';
+
+  // ---- Copy buttons ----
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = document.querySelector(b.dataset.copy).innerText.trim();
+    try { await navigator.clipboard.writeText(text); } catch (e) {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    b.classList.add('done'); const old = b.innerHTML; b.textContent = zh() ? '已复制' : 'Copied';
+    setTimeout(() => { b.classList.remove('done'); b.innerHTML = old; }, 1400);
+  }));
+
+  // ---- Tabs ----
+  document.querySelectorAll('[data-tab]').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === t)));
+    document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
+  }));
+
+  // ---- Live package checker (same rules as vericode/phantom.py) ----
+  const POPULAR = {
+    PyPI: ['requests','numpy','pandas','scipy','matplotlib','django','flask','fastapi','pydantic','sqlalchemy','pytest','boto3','botocore','urllib3','setuptools','click','rich','httpx','aiohttp','uvicorn','jinja2','pyyaml','pillow','scikit-learn','tensorflow','torch','transformers','openai','anthropic','langchain','beautifulsoup4','lxml','selenium','psycopg2','pymongo','redis','celery','cryptography','python-dateutil','pytz','tqdm','colorama','certifi','idna','charset-normalizer','six','packaging','attrs','typing-extensions','protobuf','grpcio','jsonschema','markdown','docker','kubernetes','paramiko','black','ruff','mypy','isort','flake8','pylint','tox','poetry','gunicorn','werkzeug','starlette'],
+    npm: ['react','react-dom','vue','angular','svelte','next','express','lodash','axios','moment','dayjs','typescript','webpack','vite','rollup','esbuild','babel','eslint','prettier','jest','mocha','chai','vitest','commander','yargs','chalk','debug','dotenv','uuid','zod','yup','joi','mongoose','sequelize','prisma','pg','mysql2','redis','ioredis','socket.io','ws','cors','body-parser','jsonwebtoken','bcrypt','nodemon','concurrently','rimraf','glob','fs-extra','tailwindcss','postcss','autoprefixer','sass','styled-components','redux','zustand','rxjs','graphql','apollo-server','openai','langchain','electron']
+  };
+  const EXAMPLES = {
+    PyPI: ['requests', 'numpi', 'fastapi-auth-helper', 'langchain-memory-utils'],
+    npm: ['express', 'expres', 'react-auth-hooks-pro', '@types/node']
+  };
+  const norm = s => s.toLowerCase().replace(/[-_.]+/g, '-');
+  const oneEdit = (a, b) => {
+    if (a === b || Math.abs(a.length - b.length) > 1) return false;
+    if (a.length === b.length) {
+      const d = [...a].map((c, i) => c !== b[i] ? i : -1).filter(i => i >= 0);
+      return d.length === 1 || (d.length === 2 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]);
+    }
+    const [s, l] = a.length < b.length ? [a, b] : [b, a];
+    for (let i = 0; i < l.length; i++) if (l.slice(0, i) + l.slice(i + 1) === s) return true;
+    return false;
+  };
+  const lookalike = (eco, name) => {
+    const n = norm(name), pop = POPULAR[eco];
+    if (pop.some(p => norm(p) === n)) return null;
+    return [...pop].sort().find(p => p.length >= 4 && oneEdit(n, norm(p))) || null;
+  };
+  const VALID = { PyPI: /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, npm: /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9~][a-z0-9._~-]{0,213}$/ };
+
+  let eco = 'PyPI', lastResult = null, seq = 0;
+  const $ = id => document.getElementById(id);
+  const chipsEl = $('chips');
+  const drawChips = () => {
+    chipsEl.querySelectorAll('.chip').forEach(c => c.remove());
+    EXAMPLES[eco].forEach(n => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = n;
+      b.addEventListener('click', () => { $('pkg').value = n; check(); });
+      chipsEl.appendChild(b);
+    });
+  };
+  document.querySelectorAll('[data-eco]').forEach(b => b.addEventListener('click', () => {
+    eco = b.dataset.eco;
+    document.querySelectorAll('[data-eco]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    drawChips();
+  }));
+  drawChips();
+
+  const ago = days => {
+    if (days < 1) return zh() ? '不到 1 天前' : 'less than a day ago';
+    if (days < 60) return zh() ? `${days} 天前` : `${days} day${days === 1 ? '' : 's'} ago`;
+    if (days < 730) { const m = Math.round(days / 30.4); return zh() ? `${m} 个月前` : `${m} months ago`; }
+    const y = Math.floor(days / 365.25); return zh() ? `${y} 年前` : `${y} years ago`;
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function render(r) {
+    lastResult = r;
+    const el = $('result'); el.classList.remove('empty');
+    const T = (en, cn) => zh() ? cn : en;
+    const cmd = `<div class="meta">vericode . ${T('flags this as', '会标记为')} <b>${r.sev || 'ok'}</b></div>`;
+    let html = '';
+    if (r.state === 'loading') {
+      html = `<div class="verdict"><span class="spinner"></span>${T('Asking', '正在查询')} ${r.eco === 'PyPI' ? 'pypi.org' : 'npmjs.org'}…</div>`;
+    } else if (r.state === 'invalid') {
+      html = `<div class="verdict">${T('That isn’t a valid package name', '这不是合法的包名')}</div><p>${T('Package names use letters, digits, “-”, “_” and “.”.', '包名只能包含字母、数字、“-”、“_”和“.”。')}</p>`;
+    } else if (r.state === 'error') {
+      html = `<div class="verdict">${T('Couldn’t reach the registry', '连不上包注册表')}</div><p>${T('Check your connection and try again. VeriCode skips a lookup it can’t complete instead of guessing.', '请检查网络后重试。VeriCode 遇到查不了的情况会跳过，不会瞎猜。')}</p>`;
+    } else if (r.state === 'missing') {
+      html = `<div class="verdict"><span class="badge b-critical">critical</span>${T('Doesn’t exist:', '不存在：')} <code>${esc(r.name)}</code></div>
+        <p>${T(`There is no package with this name on ${r.eco}. If an AI suggested it, don’t install it: anyone can register this name tomorrow.`, `${r.eco} 上没有这个名字的包。如果是 AI 推荐的，千万别装：任何人明天就能抢注这个名字。`)}</p>
+        ${r.like ? `<p>${T('Did you mean', '你是不是想要')} <code>${esc(r.like)}</code>?</p>` : ''}${cmd}`;
+    } else {
+      const notes = [];
+      if (r.isNew) notes.push(`<div class="verdict"><span class="badge b-high">high</span>${T('Brand new: first published', '刚发布不久：首次发布于')} ${ago(r.days)}</div>
+        <p>${T('Very new packages with plausible names are a common squatting trick. Check who publishes it before installing.', '名字很像真的、又是刚发布的包，是常见的抢注手法。安装前先看看发布者是谁。')}</p>`);
+      if (r.like) notes.push(`<div class="verdict"><span class="badge b-medium">medium</span>${T('One letter away from', '和这个热门包只差一个字母：')} <code>${esc(r.like)}</code></div>
+        <p>${T('Typos of popular packages are a classic way to slip in malware. Make sure this is the one you meant.', '模仿热门包的错拼名是植入恶意代码的老套路。确认一下这真是你要的包。')}</p>`);
+      if (!notes.length) notes.push(`<div class="verdict"><span class="badge b-ok">ok</span>${T('Real and established:', '真实存在，而且很成熟：')} <code>${esc(r.name)}</code></div>
+        <p>${r.weekly != null ? T(`${r.weekly.toLocaleString()} downloads last week.`, `上周下载 ${r.weekly.toLocaleString()} 次。`) : ''} ${r.days != null ? T(`First published ${ago(r.days)}.`, `首次发布于${ago(r.days)}。`) : ''}</p>`);
+      html = notes.join('') + (r.sev ? cmd : '');
+    }
+    el.innerHTML = html;
+  }
+
+  async function getJSON(url) {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (res.status === 404) return { status: 404 };
+    if (!res.ok) throw new Error(String(res.status));
+    return { status: 200, body: await res.json() };
+  }
+
+  async function check() {
+    const name = $('pkg').value.trim();
+    if (!name) return $('pkg').focus();
+    const id = ++seq, e = eco;
+    if (!VALID[e].test(name)) return render({ state: 'invalid' });
+    render({ state: 'loading', eco: e });
+    $('pkg-go').disabled = true;
+    const like = lookalike(e, name);
+    try {
+      let weekly = null, first = null;
+      if (e === 'npm') {
+        try {
+          const d = await getJSON('https://api.npmjs.org/downloads/point/last-week/' + name);
+          if (d.status === 200) weekly = d.body.downloads;
+        } catch (err) {}
+      }
+      if (!(e === 'npm' && weekly >= 10000)) {
+        const url = e === 'PyPI' ? `https://pypi.org/pypi/${encodeURIComponent(name)}/json` : 'https://registry.npmjs.org/' + name.replace('/', '%2f');
+        const r = await getJSON(url);
+        if (id !== seq) return;
+        if (r.status === 404) return render({ state: 'missing', name, eco: e, like, sev: 'critical' });
+        if (e === 'PyPI') {
+          const stamps = Object.values(r.body.releases || {}).flat().map(f => f.upload_time_iso_8601 || f.upload_time).filter(Boolean);
+          if (stamps.length) first = new Date(stamps.sort()[0]);
+        } else if (r.body.time && r.body.time.created) first = new Date(r.body.time.created);
+      }
+      if (id !== seq) return;
+      const days = first ? Math.floor((Date.now() - first) / 864e5) : null;
+      const isNew = days != null && days < 30;
+      render({ state: 'found', name, eco: e, like, weekly, days, isNew, sev: isNew ? 'high' : like ? 'medium' : null });
+    } catch (err) {
+      if (id === seq) render({ state: 'error' });
+    } finally {
+      if (id === seq) $('pkg-go').disabled = false;
+    }
+  }
+  $('pkg-form').addEventListener('submit', ev => { ev.preventDefault(); check(); });
+
+  // ---- Terminal replay ----
+  const SCRIPT = [
+    ['cmd', 'vericode .'],
+    ['out', '<span class="t-dim">Detected python project · checking 4 things</span>', 380],
+    ['out', '', 120],
+    ['out', '<span class="t-b">Check      Status   Detail</span>', 260],
+    ['out', 'typecheck  <span class="t-ok">✓ pass</span>   mypy: Success: no issues found in 41 source files', 520],
+    ['out', 'tests      <span class="t-bad">✗ fail</span>   pytest: 2 failed, 118 passed in 6.21s', 760],
+    ['out', '', 140],
+    ['out', '<span class="t-bad t-b">Secrets found: 1</span>', 420],
+    ['out', '  app/config.py:12   AWS Access Key   <span class="t-dim">AWS_KEY = "********"</span>', 260],
+    ['out', '', 140],
+    ['out', '<span class="t-warn t-b">Dependency vulnerabilities: 1</span>', 700],
+    ['out', '  requests 2.19.0    GHSA-j8r2-6x86-q33q   Unintended leak of Proxy-Authorization', 260],
+    ['out', '', 140],
+    ['out', '<span class="t-bad t-b">Dependencies that may be hallucinated: 2</span>', 820],
+    ['out', '  fastapi-auth-helper   PyPI   <span class="t-bad">does not exist </span>  critical', 300],
+    ['out', '  numpi                 PyPI   <span class="t-info">lookalike name </span>  medium', 260],
+    ['out', '  <span class="t-dim">fastapi-auth-helper: no package by this name exists on PyPI. AI assistants</span>', 200],
+    ['out', '  <span class="t-dim">often invent package names; installing it later could pull in a squatter.</span>', 120],
+    ['out', '', 200],
+    ['out', '<span class="t-b">Result:</span> <span class="t-bad">1 check(s) FAILED, 1 secret(s) found, 1 vulnerable dep(s), 2 suspicious dep(s)</span>', 500],
+    ['prompt', '', 300]
+  ];
+  const term = $('term');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let run = 0;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const PROMPT = '<span class="t-ok">❯</span> ';
+  async function play() {
+    const me = ++run; let html = '';
+    const show = extra => { term.innerHTML = html + (extra || ''); };
+    for (const [kind, text, wait] of SCRIPT) {
+      if (me !== run) return;
+      if (kind === 'cmd') {
+        for (let i = 0; i <= text.length; i++) {
+          if (me !== run) return;
+          show(PROMPT + text.slice(0, i) + '<span class="cursor"></span>');
+          if (!reduce) await sleep(i === 0 ? 500 : 70 + Math.random() * 60);
+        }
+        html += PROMPT + text + '\n';
+        if (!reduce) await sleep(450);
+      } else if (kind === 'prompt') {
+        show(PROMPT + '<span class="cursor"></span>');
+      } else {
+        if (!reduce) await sleep(wait || 200);
+        html += text + '\n'; show();
+      }
+    }
+  }
+  $('replay').addEventListener('click', play);
+  let played = false;
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    if (e.target === term && !played) { played = true; play(); }
+    e.target.classList.add('in');
+  }), { threshold: 0.2 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+  io.observe(term);
+
+  // ---- Initial language ----
+  let saved = null; try { saved = localStorage.getItem('vc-lang'); } catch (e) {}
+  if (saved === 'zh' || (!saved && (navigator.language || '').toLowerCase().startsWith('zh'))) setLang('zh');
+})();
+</script>
+</body>
+</html>

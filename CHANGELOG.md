@@ -7,8 +7,27 @@ This file merges the entries written by the two parallel sessions; every item ma
 ## [Unreleased]
 
 - External pull requests: #8 merged (single-file scan), #10 closed, #9 (Terraform secret rule) open with failing CI.
-- Not yet published to PyPI under a non-conflicting name. v0.2.0 is tagged with a GitHub Release.
+- Not yet published to PyPI. The name `vericode-cli` is still free there; publishing needs the maintainer's PyPI account.
 - No external community posts (Show HN / Reddit / X / 中文社区); copy is prepared in `phase8/LAUNCH-FINAL.md`.
+
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- **SARIF 2.1.0 output** (`--sarif FILE`, or `-` for stdout), validated against the OASIS schema. Secrets, known vulnerabilities and hallucinated packages each become a result on their exact file and line (dependencies are located on the manifest line that declares them), with GitHub `security-severity` scores. Secret values are never written to SARIF, even with `--reveal-secrets`.
+- **GitHub Action** (`uses: LucasYanzy/vericode@v0.3.0`) with `path`, `checks`, `strict`, `args` and `sarif-file` inputs. This repository's CI runs it on itself and uploads the results to code scanning.
+- **pre-commit hooks**: `vericode` (secrets and dependency checks) and `vericode-offline` (secrets only, no network).
+- **`--no-checks`**: skip type-check and tests and run only the security checks, for pre-commit and CI jobs that don't install the project's dependencies.
+- **Website** with a live "is this package real?" checker that asks PyPI or npm from the browser: <https://lucasyanzy.github.io/vericode/>.
+
+### Changed
+
+- npm lookups settle established packages (10,000+ weekly downloads) with npm's downloads API instead of fetching the full package document, which is 16 MB for `typescript`. Nine npm packages now check in about a second.
+- The research figures now quote the paper's abstract (5.2% for commercial models, 21.7% for open-source models) instead of a rounded "one in five".
+
+### Fixed
+
+- With `--no-cve`, the report no longer prints "No known vulnerabilities in dependencies" for a check that didn't run.
 
 ## [0.2.0] - 2026-11-28
 

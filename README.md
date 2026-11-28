@@ -9,6 +9,8 @@
 Type-check · run tests · scan for hardcoded secrets · catch hallucinated packages · check dependencies for known CVEs.
 One command. Zero setup. Your code never leaves your machine (CVE lookup is keyless & anonymous).
 
+**[Website & live package checker](https://lucasyanzy.github.io/vericode/)** · [中文说明](README.zh-CN.md)
+
 [![CI](https://github.com/LucasYanzy/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasYanzy/vericode/actions)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
@@ -134,14 +136,17 @@ for GitLab, Azure DevOps or any SARIF viewer. Secret values are never written to
   generic `api_key = "..."` assignments.
 - **CVE check**: parses `requirements.txt`, `Pipfile.lock`, `package-lock.json`,
   `go.mod`, `Cargo.lock` and queries the free, keyless [OSV API](https://osv.dev).
+- **Try it in the browser**: the [website](https://lucasyanzy.github.io/vericode/) asks PyPI or npm
+  whether a package name is real, using the same rules.
 - **Hallucinated-dependency check** ("slopsquatting"): AI assistants invent
-  package names that don't exist (about one in five suggested packages in
+  package names that don't exist (5.2% of suggested packages for commercial models
+  and 21.7% for open-source ones in
   [Spracklen et al., USENIX Security 2025](https://arxiv.org/abs/2406.10279)),
   and attackers register those names. For every package declared in
   `requirements*.txt`, `pyproject.toml` and `package.json`, VeriCode asks PyPI
   or npm whether it exists (**critical** if not), whether it first appeared in
   the last 30 days (**high**), and whether it is one letter away from a very
-  popular package such as `reqeusts` (**medium**). Critical and high fail the run.
+  popular package, such as `numpi` for `numpy` (**medium**). Critical and high fail the run.
 - **`--json`** for machine consumption, **`--strict`** for CI, **`--no-cve`**
   to skip the network (CVE and registry lookups), **`--no-checks`** for security checks
   only, **`--sarif FILE`** for code scanning, **`--exclude`** to ignore paths.
