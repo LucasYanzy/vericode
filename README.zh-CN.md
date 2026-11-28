@@ -6,7 +6,7 @@
 
 **验证 AI 生成的代码真的能用 —— 本地运行，零配置。**
 
-类型检查 · 跑测试 · 扫描硬编码密钥 · 检查依赖已知漏洞。
+类型检查 · 跑测试 · 扫描硬编码密钥 · 揪出 AI 编造的依赖包 · 检查依赖已知漏洞。
 一条命令，无需配置，代码不出本机（CVE 查询免密钥、匿名）。
 
 [![CI](https://github.com/LucasYanzy/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasYanzy/vericode/actions)
@@ -61,6 +61,7 @@ AI 编码 Agent 写出来的代码「看起来对」但常常不对。VeriCode �
 | 密钥扫描 | ✅ 内置 | ✅ | ✅ | ❌ | ⚠️ |
 | 类型检查 / 跑测试 | ✅ | ❌ | ❌ | ❌ | ❌ |
 | 依赖 CVE（免密钥） | ✅ | ❌ | ✅（需账号） | ✅（仅 PR） | ❌ |
+| AI 编造 / 抢注的包 | ✅ | ❌ | ❌ | ❌ | ❌ |
 | 本地优先 / 免账号 | ✅ | ✅ | ❌ | ❌ | ✅ |
 | 一条命令全包 | ✅ | ❌ | ❌ | ❌ | ❌ |
 
@@ -86,7 +87,14 @@ vericode .                 # 扫描当前项目
   Stripe / GitHub / GitLab Token、JWT 以及通用的 `api_key = "..."` 赋值。
 - **CVE 检查**：解析 `requirements.txt`、`Pipfile.lock`、`package-lock.json`、
   `go.mod`、`Cargo.lock`，并查询免费、免密钥的 [OSV API](https://osv.dev)。
-- **`--json`** 供程序消费，**`--strict`** 用于 CI，**`--no-cve`** 跳过联网，
+- **AI 编造依赖检查**（"slopsquatting"）：AI 助手经常写出根本不存在的包名
+  （[Spracklen 等，USENIX Security 2025](https://arxiv.org/abs/2406.10279)
+  测得约五分之一的推荐包不存在），攻击者会抢注这些名字。VeriCode 会对
+  `requirements*.txt`、`pyproject.toml`、`package.json` 里声明的每个包去问
+  PyPI 或 npm：包是否存在（不存在为 **critical**）、是否 30 天内才首次发布
+  （**high**）、是否和某个热门包只差一个字母，比如 `reqeusts`（**medium**）。
+  critical 和 high 会让检查失败。
+- **`--json`** 供程序消费，**`--strict`** 用于 CI，**`--no-cve`** 跳过联网（CVE 和包注册表查询），
   **`--exclude`** 忽略指定路径。
 
 > **密钥值默认打码。** 一个会把发现的凭证原样打印出来的扫描器，一旦输出被贴进
@@ -103,6 +111,8 @@ flowchart TD
     Core --> Scan[scanner: 密钥扫描]
     Core --> Deps[deps: 解析 lockfile]
     Deps --> OSV[(OSV API 免密钥)]
+    Core --> Phantom[phantom: 每个包是否真实存在]
+    Phantom --> Reg[(PyPI / npm 注册表)]
     Core --> Report[report: rich / JSON]
 ```
 

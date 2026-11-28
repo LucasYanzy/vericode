@@ -57,6 +57,31 @@ def render_report(report: dict[str, Any], console: Console | None = None) -> Non
         else:
             console.print("[green]✓ No known vulnerabilities in dependencies[/]")
 
+    if "phantoms" in report:
+        phantoms = report["phantoms"] or []
+        if phantoms:
+            pt = Table(title=f"Dependencies that may be hallucinated: {len(phantoms)}")
+            pt.add_column("Package")
+            pt.add_column("Registry")
+            pt.add_column("Problem")
+            pt.add_column("Severity")
+            labels = {
+                "missing": "does not exist",
+                "new": "brand new",
+                "lookalike": "lookalike name",
+            }
+            for p in phantoms[:50]:
+                pt.add_row(
+                    p["name"], p["ecosystem"], labels.get(p["problem"], p["problem"]), p["severity"]
+                )
+            console.print(pt)
+            for p in phantoms[:5]:
+                console.print(f"  [dim]{p['name']}: {p['detail']}[/]")
+        elif report.get("checks"):
+            console.print(
+                "[green]✓ Every declared dependency exists and none looks like a squat[/]"
+            )
+
     console.print()
     color = "green" if report.get("ok", True) else "red"
     console.print(f"[bold]Result:[/] [{color}]{report.get('summary')}[/]")

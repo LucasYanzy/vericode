@@ -16,9 +16,15 @@ from .core import run
 @click.argument("target", default=".", type=click.Path(exists=True, path_type=Path))
 @click.option("--json", "json_output", is_flag=True, help="Output JSON instead of a pretty report.")
 @click.option(
-    "--strict", is_flag=True, help="Exit non-zero if any check fails or a secret/CVE is found."
+    "--strict",
+    is_flag=True,
+    help="Exit non-zero if any check fails or a secret, CVE or hallucinated package is found.",
 )
-@click.option("--no-cve", is_flag=True, help="Skip dependency CVE lookup (no network).")
+@click.option(
+    "--no-cve",
+    is_flag=True,
+    help="Skip network checks: CVE lookup and the hallucinated-dependency check.",
+)
 @click.option("--exclude", "exclude", multiple=True, help="Relative path to exclude (repeatable).")
 @click.option(
     "--reveal-secrets",
@@ -36,7 +42,8 @@ def main(
 ) -> None:
     """VeriCode — verify AI-generated code actually works.
 
-    Runs type-check, tests, secret-scan and (optional) CVE lookup on TARGET.
+    Runs type-check, tests, secret-scan, a hallucinated-dependency check and
+    (optional) CVE lookup on TARGET.
     """
     console = Console()
     try:
@@ -60,6 +67,7 @@ def main(
             any(c["status"] in ("fail", "error") for c in result["checks"])
             or bool(result["secrets"])
             or bool(result["cves"])
+            or any(p["severity"] in ("critical", "high") for p in result.get("phantoms", []))
         )
         if bad:
             sys.exit(1)

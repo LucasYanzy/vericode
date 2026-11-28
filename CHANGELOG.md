@@ -10,6 +10,17 @@ This file merges the entries written by the two parallel sessions; every item ma
 - No PyPI publication under a non-conflicting name, no Git tag, no GitHub Release yet.
 - No external community posts (Show HN / Reddit / X / 中文社区); copy is prepared in `phase8/LAUNCH-FINAL.md`.
 
+## [0.2.0] - 2026-11-28
+
+### Added
+
+- **Hallucinated-dependency check** (`vericode/phantom.py`). Every package declared in `requirements*.txt`, `pyproject.toml` (`[project]` dependencies and optional dependencies) and `package.json` is looked up on PyPI or npm. A name that doesn't exist is **critical** (an AI assistant probably invented it, and anyone can register it later), a package first published under 30 days ago is **high**, and a name one edit away from a very popular package is **medium**. Critical and high findings set `ok: false`. Network errors are skipped, never reported. `--no-cve` turns this lookup off along with the CVE query. Results appear under `phantoms` in `--json`.
+- Directory excludes, inline `vericode: ignore` comments, project virtualenv preference and a pytest result summary (`fe50fe0`).
+
+### Changed
+
+- Project links moved from the deleted LucasXlab organization to `LucasYanzy/vericode` (`4e447ef`).
+
 ## [0.1.1] - 2026-11-13
 
 ### Fixed

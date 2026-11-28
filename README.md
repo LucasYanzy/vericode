@@ -6,7 +6,7 @@
 
 **Verify AI-generated code actually works — locally, no config.**
 
-Type-check · run tests · scan for hardcoded secrets · check dependencies for known CVEs.
+Type-check · run tests · scan for hardcoded secrets · catch hallucinated packages · check dependencies for known CVEs.
 One command. Zero setup. Your code never leaves your machine (CVE lookup is keyless & anonymous).
 
 [![CI](https://github.com/LucasYanzy/vericode/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasYanzy/vericode/actions)
@@ -63,6 +63,7 @@ AI coding agents write code that *looks* right but often isn't. VeriCode is the
 | Secret scanning | ✅ built-in | ✅ | ✅ | ❌ | ⚠️ |
 | Type-check / test run | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Dependency CVE (keyless) | ✅ | ❌ | ✅ (account) | ✅ (PR only) | ❌ |
+| Hallucinated / squatted packages | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Local-first / no account | ✅ | ✅ | ❌ | ❌ | ✅ |
 | One command for all of it | ✅ | ❌ | ❌ | ❌ | ❌ |
 
@@ -91,8 +92,16 @@ vericode .                 # scan the current project
   generic `api_key = "..."` assignments.
 - **CVE check**: parses `requirements.txt`, `Pipfile.lock`, `package-lock.json`,
   `go.mod`, `Cargo.lock` and queries the free, keyless [OSV API](https://osv.dev).
+- **Hallucinated-dependency check** ("slopsquatting"): AI assistants invent
+  package names that don't exist (about one in five suggested packages in
+  [Spracklen et al., USENIX Security 2025](https://arxiv.org/abs/2406.10279)),
+  and attackers register those names. For every package declared in
+  `requirements*.txt`, `pyproject.toml` and `package.json`, VeriCode asks PyPI
+  or npm whether it exists (**critical** if not), whether it first appeared in
+  the last 30 days (**high**), and whether it is one letter away from a very
+  popular package such as `reqeusts` (**medium**). Critical and high fail the run.
 - **`--json`** for machine consumption, **`--strict`** for CI, **`--no-cve`**
-  to skip the network, **`--exclude`** to ignore paths.
+  to skip the network (CVE and registry lookups), **`--exclude`** to ignore paths.
 
 > **Secret values are masked by default.** A scanner that prints the credential it
 > found becomes a liability the moment its output is pasted into a CI log or a bug
@@ -109,6 +118,8 @@ flowchart TD
     Core --> Scan[scanner: secret scan]
     Core --> Deps[deps: parse lockfiles]
     Deps --> OSV[(OSV API keyless)]
+    Core --> Phantom[phantom: does each package exist?]
+    Phantom --> Reg[(PyPI / npm registry)]
     Core --> Report[report: rich / JSON]
 ```
 

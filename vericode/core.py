@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from . import deps, projects, report, scanner
+from . import deps, phantom, projects, report, scanner
 
 
 def run(
@@ -32,10 +32,11 @@ def run(
             "checks": checks,
             "secrets": secrets,
             "cves": cves,
+            "phantoms": [],
             # Same key as the directory path: a file that hides a secret is
             # not ok, and the JSON schema stays identical in both modes.
             "ok": not secrets,
-            "summary": _summarize(checks, secrets, cves),
+            "summary": _summarize(checks, secrets, cves, []),
         }
 
         if not json_output:
@@ -49,19 +50,24 @@ def run(
     ]
     secrets = [f.to_dict(reveal=reveal_secrets) for f in scanner.scan_path(root, exclude)]
     cves: list[dict] = []
+    phantoms: list[dict] = []
     if not no_cve:
         dependencies = deps.parse_dependencies(root, ptype)
         cves = [v.to_dict() for v in deps.query_osv(dependencies)]
+        # Declared dependencies that don't exist, are brand new, or mimic popular names.
+        phantoms = [p.to_dict() for p in phantom.check(phantom.declared_packages(root))]
 
-    ok = not (any(c["status"] in ("fail", "error") for c in checks) or secrets or cves)
+    serious = [p for p in phantoms if p["severity"] in ("critical", "high")]
+    ok = not (any(c["status"] in ("fail", "error") for c in checks) or secrets or cves or serious)
     result: dict[str, Any] = {
         "target": str(root),
         "project_type": ptype,
         "checks": checks,
         "secrets": secrets,
         "cves": cves,
+        "phantoms": phantoms,
         "ok": ok,
-        "summary": _summarize(checks, secrets, cves),
+        "summary": _summarize(checks, secrets, cves, phantoms),
     }
 
     if not json_output:
@@ -69,7 +75,9 @@ def run(
     return result
 
 
-def _summarize(checks: list[dict], secrets: list[dict], cves: list[dict]) -> str:
+def _summarize(
+    checks: list[dict], secrets: list[dict], cves: list[dict], phantoms: list[dict]
+) -> str:
     """Plain-text summary (no rich markup — markup belongs to the report layer)."""
     fails = sum(1 for c in checks if c["status"] == "fail")
     skips = sum(1 for c in checks if c["status"] == "skip")
@@ -80,6 +88,8 @@ def _summarize(checks: list[dict], secrets: list[dict], cves: list[dict]) -> str
         parts.append(f"{len(secrets)} secret(s) found")
     if cves:
         parts.append(f"{len(cves)} vulnerable dep(s)")
+    if phantoms:
+        parts.append(f"{len(phantoms)} suspicious dep(s)")
     if not parts:
         base = "All checks passed"
         if skips:
