@@ -6,7 +6,7 @@ This file merges the entries written by the two parallel sessions; every item ma
 
 ## [Unreleased]
 
-- Four external pull requests (#7–#10) are open and under review.
+- External pull requests: #8 merged (single-file scan), #10 closed, #9 (Terraform secret rule) open with failing CI.
 - Not yet published to PyPI under a non-conflicting name. v0.2.0 is tagged with a GitHub Release.
 - No external community posts (Show HN / Reddit / X / 中文社区); copy is prepared in `phase8/LAUNCH-FINAL.md`.
 
